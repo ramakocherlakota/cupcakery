@@ -22,7 +22,7 @@
   const CANDY_COLORS = [
     ['#ff8fb8', 'Pink'], ['#ef476f', 'Red'], ['#ff9f43', 'Orange'], ['#ffd23f', 'Yellow'],
     ['#5cc96b', 'Green'], ['#4d96ff', 'Blue'], ['#9b6bff', 'Purple'], ['#ffffff', 'White'],
-    ['#e8b931', 'Gold'], ['#7a4a2e', 'Chocolate'],
+    ['#e8b931', 'Gold'], ['#7a4a2e', 'Chocolate'], ['rainbow', 'Rainbow'],
   ];
 
   const TOPPING_SIZES = [

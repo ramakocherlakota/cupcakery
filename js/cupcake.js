@@ -37,9 +37,9 @@
   // r: tap radius. cy: where the middle of the topping is, relative to its point.
   // colored: uses the chosen topping color.
   const TOPPINGS = [
-    { id: 'sprinkles', label: 'Sprinkles', r: 0.12, cy: 0, colored: false },
+    { id: 'sprinkles', label: 'Sprinkles', r: 0.12, cy: 0, colored: true },
     { id: 'pearls', label: 'Pearls', r: 0.11, cy: 0, colored: true },
-    { id: 'cherry', label: 'Cherry', r: 0.08, cy: -0.02, colored: false },
+    { id: 'cherry', label: 'Cherry', r: 0.08, cy: -0.02, colored: true },
     { id: 'strawberry', label: 'Berry', r: 0.09, cy: 0, colored: false },
     { id: 'heart', label: 'Heart', r: 0.075, cy: 0, colored: true },
     { id: 'star', label: 'Star', r: 0.08, cy: 0, colored: true },
@@ -389,6 +389,17 @@
     ctx.fill();
   }
 
+  /**
+   * A fill for a topping: the color itself, or a top-to-bottom rainbow
+   * when the color is 'rainbow'. y0/y1 are the top and bottom of the shape.
+   */
+  function paint(ctx, color, y0, y1) {
+    if (color !== 'rainbow') return color;
+    const g = ctx.createLinearGradient(0, y0, 0, y1);
+    RAINBOW.forEach((c, i) => g.addColorStop(i / (RAINBOW.length - 1), c));
+    return g;
+  }
+
   /** Tap radius and centre offset of a placed topping, allowing for its size. */
   function toppingReach(t) {
     const info = TOPPING_BY_ID[t.type] || { r: 0.12, cy: 0 };
@@ -409,7 +420,8 @@
     ctx.lineCap = 'round';
     ctx.lineWidth = 0.01;
     ctx.strokeStyle = OUTLINE;
-    const color = t.color || '#ff8fb8';
+    // Older sprinkles and cherries were saved without a color.
+    const color = t.color || { sprinkles: 'rainbow', cherry: '#e0213f' }[t.type] || '#ff8fb8';
     const rnd = seededRandom(t.seed || 1);
 
     switch (t.type) {
@@ -421,7 +433,10 @@
           const x = Math.cos(a) * r;
           const y = Math.sin(a) * r * 0.8;
           const ang = rnd() * Math.PI;
-          ctx.strokeStyle = RAINBOW[Math.floor(rnd() * RAINBOW.length)];
+          const pickRainbow = RAINBOW[Math.floor(rnd() * RAINBOW.length)];
+          const tint = [-0.3, -0.12, 0, 0.18, 0.38][Math.floor(rnd() * 5)];
+          // One color in a few light and dark shades, or all the rainbow colors.
+          ctx.strokeStyle = color === 'rainbow' ? pickRainbow : shade(color, tint);
           ctx.beginPath();
           ctx.moveTo(x - Math.cos(ang) * 0.018, y - Math.sin(ang) * 0.018);
           ctx.lineTo(x + Math.cos(ang) * 0.018, y + Math.sin(ang) * 0.018);
@@ -437,7 +452,7 @@
           const y = Math.sin(a) * r * 0.8;
           ctx.beginPath();
           ctx.arc(x, y, 0.017, 0, TAU);
-          ctx.fillStyle = color;
+          ctx.fillStyle = color === 'rainbow' ? RAINBOW[i % RAINBOW.length] : color;
           ctx.fill();
           ctx.stroke();
           ctx.beginPath();
@@ -454,9 +469,14 @@
         ctx.strokeStyle = '#6b8f3a';
         ctx.lineWidth = 0.014;
         ctx.stroke();
-        const g = ctx.createRadialGradient(-0.02, -0.02, 0.005, 0, 0, 0.07);
-        g.addColorStop(0, '#ff6b7a');
-        g.addColorStop(1, '#c8102e');
+        let g;
+        if (color === 'rainbow') {
+          g = paint(ctx, color, -0.065, 0.065);
+        } else {
+          g = ctx.createRadialGradient(-0.02, -0.02, 0.005, 0, 0, 0.07);
+          g.addColorStop(0, shade(color, 0.3));
+          g.addColorStop(1, shade(color, -0.2));
+        }
         ctx.beginPath();
         ctx.arc(0, 0, 0.065, 0, TAU);
         ctx.fillStyle = g;
@@ -495,7 +515,7 @@
         ctx.moveTo(0, 0.055);
         ctx.bezierCurveTo(-0.09, 0, -0.065, -0.075, 0, -0.035);
         ctx.bezierCurveTo(0.065, -0.075, 0.09, 0, 0, 0.055);
-        ctx.fillStyle = color;
+        ctx.fillStyle = paint(ctx, color, -0.06, 0.055);
         ctx.fill();
         ctx.stroke();
         shine(ctx, -0.03, -0.025, 0.015, 0.008);
@@ -503,7 +523,7 @@
       }
       case 'star': {
         starPath(ctx, 0.078, 0.034);
-        ctx.fillStyle = color;
+        ctx.fillStyle = paint(ctx, color, -0.078, 0.065);
         ctx.fill();
         ctx.stroke();
         shine(ctx, -0.015, -0.025, 0.012, 0.007);
@@ -515,7 +535,7 @@
         ctx.bezierCurveTo(-0.065, -0.07, 0.065, -0.07, 0.058, 0.04);
         ctx.quadraticCurveTo(0, 0.055, -0.058, 0.04);
         ctx.closePath();
-        ctx.fillStyle = color;
+        ctx.fillStyle = paint(ctx, color, -0.05, 0.045);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = 'rgba(255,255,255,0.75)';
@@ -527,7 +547,7 @@
         break;
       }
       case 'flower': {
-        ctx.fillStyle = color;
+        ctx.fillStyle = paint(ctx, color, -0.075, 0.075);
         for (let i = 0; i < 5; i++) {
           const a = (i * TAU) / 5 - Math.PI / 2;
           ctx.beginPath();
@@ -557,7 +577,7 @@
         ctx.lineWidth = 18;
         ctx.strokeStyle = '#ffffff';
         ctx.strokeText(ch, 0, 6);
-        ctx.fillStyle = color;
+        ctx.fillStyle = paint(ctx, color, -50, 60);
         ctx.fillText(ch, 0, 6);
         ctx.save();
         ctx.globalAlpha = 0.35;
@@ -573,7 +593,7 @@
         // Stick, standing on the point where it was placed.
         ctx.beginPath();
         ctx.rect(-0.022, -0.2, 0.044, 0.2);
-        ctx.fillStyle = color;
+        ctx.fillStyle = paint(ctx, color, -0.2, 0);
         ctx.fill();
         ctx.save();
         ctx.clip();
