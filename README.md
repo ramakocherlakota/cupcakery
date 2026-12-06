@@ -28,3 +28,7 @@ GitHub Pages: **Settings → Pages → Deploy from a branch → `main` / (root)*
 - `js/app.js`: the decorating screen, undo, the shelf and saving
 - `css/style.css`: layout (panel below in portrait, beside in landscape)
 - `sw.js`, `manifest.webmanifest`, `icons/`: offline support and home-screen app
+
+## License
+
+[CC BY-NC-SA 4.0](LICENSE): free to copy, share and change with credit, but not to sell or use commercially. Changed versions must use the same license.
