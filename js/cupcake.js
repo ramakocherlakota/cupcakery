@@ -35,7 +35,7 @@
   ];
 
   // r: tap radius. cy: where the middle of the topping is, relative to its point.
-  // colored: uses the chosen candy color.
+  // colored: uses the chosen topping color.
   const TOPPINGS = [
     { id: 'sprinkles', label: 'Sprinkles', r: 0.12, cy: 0, colored: false },
     { id: 'pearls', label: 'Pearls', r: 0.11, cy: 0, colored: true },
