@@ -104,6 +104,13 @@ button:focus-visible {
   right: calc(10px + env(safe-area-inset-right));
 }
 
+.float.bl {
+  bottom: 10px;
+  left: calc(10px + env(safe-area-inset-left));
+  font-size: 14px;
+  min-height: 40px;
+}
+
 .float.br {
   bottom: 10px;
   right: calc(10px + env(safe-area-inset-right));
@@ -323,6 +330,27 @@ button:focus-visible {
   font-size: 15px;
 }
 
+/* Letter keyboard for candy letters. */
+.keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  gap: 6px;
+}
+
+.key {
+  height: 44px;
+  border-radius: 10px;
+  background: #ffeef4;
+  border: 2px solid transparent;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.key.selected {
+  background: #fff;
+  border-color: #4a2f3a;
+}
+
 /* ---------- shelf ---------- */
 
 #shelf {
@@ -387,7 +415,8 @@ button:focus-visible {
     padding-top: calc(8px + env(safe-area-inset-top));
   }
 
-  .float.br {
+  .float.br,
+  .float.bl {
     bottom: calc(10px + env(safe-area-inset-bottom));
   }
 }

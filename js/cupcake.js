@@ -45,6 +45,7 @@
     { id: 'star', label: 'Star', r: 0.08, cy: 0, colored: true },
     { id: 'gumdrop', label: 'Gumdrop', r: 0.07, cy: 0, colored: true },
     { id: 'flower', label: 'Flower', r: 0.08, cy: 0, colored: true },
+    { id: 'letter', label: 'Letters', r: 0.07, cy: 0, colored: true },
     { id: 'candle', label: 'Candle', r: 0.13, cy: -0.13, colored: true },
   ];
   // Toppings are drawn this much bigger than their shapes below,
@@ -388,6 +389,13 @@
     ctx.fill();
   }
 
+  /** Tap radius and centre offset of a placed topping, allowing for its size. */
+  function toppingReach(t) {
+    const info = TOPPING_BY_ID[t.type] || { r: 0.12, cy: 0 };
+    const size = t.size || 1;
+    return { r: info.r * size, cy: info.cy * size };
+  }
+
   /** Draw one topping. time (seconds) animates the candle flame. */
   function drawTopping(ctx, t, time, scale) {
     const s = scale == null ? 1 : scale;
@@ -395,7 +403,8 @@
     ctx.save();
     ctx.translate(t.x, t.y);
     ctx.rotate(t.rot || 0);
-    ctx.scale(s * TOPPING_SCALE, s * TOPPING_SCALE);
+    const k = s * TOPPING_SCALE * (t.size || 1);
+    ctx.scale(k, k);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.lineWidth = 0.01;
@@ -533,6 +542,33 @@
         ctx.stroke();
         break;
       }
+      case 'letter': {
+        // Canvas text is drawn large and scaled down, because tiny font
+        // sizes render badly.
+        const ch = t.ch || 'A';
+        ctx.scale(0.001, 0.001);
+        ctx.font = '900 120px ui-rounded, "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 26;
+        ctx.strokeStyle = 'rgba(70,35,45,0.35)';
+        ctx.strokeText(ch, 0, 6);
+        ctx.lineWidth = 18;
+        ctx.strokeStyle = '#ffffff';
+        ctx.strokeText(ch, 0, 6);
+        ctx.fillStyle = color;
+        ctx.fillText(ch, 0, 6);
+        ctx.save();
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.rect(-80, -60, 160, 40);
+        ctx.clip();
+        ctx.fillText(ch, 0, 6);
+        ctx.restore();
+        break;
+      }
       case 'candle': {
         // Stick, standing on the point where it was placed.
         ctx.beginPath();
@@ -610,6 +646,7 @@
     FROSTING_STYLES,
     TOPPINGS,
     TOPPING_BY_ID,
+    toppingReach,
     drawCupcake,
     drawTopping,
     shade,

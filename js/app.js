@@ -25,6 +25,15 @@
     ['#e8b931', 'Gold'], ['#7a4a2e', 'Chocolate'],
   ];
 
+  const TOPPING_SIZES = [
+    { id: 'small', label: 'Small', value: 0.7 },
+    { id: 'medium', label: 'Medium', value: 1 },
+    { id: 'big', label: 'Big', value: 1.45 },
+  ];
+  const sizeValue = (id) => (TOPPING_SIZES.find((z) => z.id === id) || TOPPING_SIZES[1]).value;
+
+  const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789♥★!?'.split('');
+
   const MAX_TOPPINGS = 150;
   const MAX_SHELF = 40;
   const STORE_KEY = 'cupcakery.v1';
@@ -55,6 +64,9 @@
     tab: saved.tab || 'cupcake',
     topping: saved.topping || 'sprinkles',
     candy: saved.candy || '#ff8fb8',
+    letter: saved.letter || 'A',
+    toppingSize: saved.toppingSize || 'medium',
+    sound: saved.sound === true, // off unless turned on
   };
   for (const t of state.cup.toppings) t.born = -10; // no pop-in on reload
 
@@ -65,13 +77,74 @@
       try {
         localStorage.setItem(
           STORE_KEY,
-          JSON.stringify({ cup: state.cup, shelf: state.shelf, tab: state.tab, topping: state.topping, candy: state.candy })
+          JSON.stringify({
+            cup: state.cup,
+            shelf: state.shelf,
+            tab: state.tab,
+            topping: state.topping,
+            candy: state.candy,
+            letter: state.letter,
+            toppingSize: state.toppingSize,
+            sound: state.sound,
+          })
         );
       } catch (e) {
         /* storage full or blocked */
       }
     }, 250);
   }
+
+  // ---------- gentle sounds (off by default) ----------
+
+  const Sound = (() => {
+    let ac = null;
+    function audio() {
+      if (!state.sound) return null;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!ac) ac = new AC();
+      if (ac.state === 'suspended') ac.resume();
+      return ac;
+    }
+    function tone(freq, start, dur, vol, type) {
+      const a = audio();
+      if (!a) return;
+      const t0 = a.currentTime + start;
+      const o = a.createOscillator();
+      const g = a.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol || 0.06, t0 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g);
+      g.connect(a.destination);
+      o.start(t0);
+      o.stop(t0 + dur + 0.05);
+    }
+    // Each topping always plays the same note, so sounds are predictable.
+    const NOTES = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760];
+    return {
+      pop(type) {
+        const i = Math.max(0, K.TOPPINGS.findIndex((t) => t.id === type));
+        const f = NOTES[i % NOTES.length];
+        tone(f, 0, 0.18, 0.07);
+        tone(f * 2, 0.02, 0.12, 0.015);
+      },
+      tick() {
+        tone(660, 0, 0.1, 0.04);
+      },
+      undo() {
+        tone(440, 0, 0.12, 0.05);
+        tone(392, 0.08, 0.14, 0.04);
+      },
+      chime() {
+        tone(784, 0, 0.4, 0.06);
+        tone(988, 0.13, 0.4, 0.06);
+        tone(1175, 0.26, 0.6, 0.06);
+      },
+    };
+  })();
 
   // ---------- undo ----------
 
@@ -85,6 +158,7 @@
     if (!history.length) return;
     state.cup = JSON.parse(history.pop());
     for (const t of state.cup.toppings) t.born = -10;
+    Sound.undo();
     refreshControls();
     save();
     updateUndo();
@@ -94,9 +168,10 @@
   }
 
   /** Make a change that can be undone. */
-  function change(fn) {
+  function change(fn, quiet) {
     remember();
     fn();
+    if (!quiet) Sound.tick();
     refreshControls();
     save();
   }
@@ -160,8 +235,8 @@
     const list = state.cup.toppings;
     for (let i = list.length - 1; i >= 0; i--) {
       const t = list[i];
-      const info = K.TOPPING_BY_ID[t.type] || { r: 0.08, cy: 0 };
-      if (Math.hypot(u.x - t.x, u.y - (t.y + info.cy)) < info.r + 0.02) return t;
+      const reach = K.toppingReach(t);
+      if (Math.hypot(u.x - t.x, u.y - (t.y + reach.cy)) < reach.r + 0.02) return t;
     }
     return null;
   }
@@ -180,10 +255,13 @@
         y: u.y,
         rot: tilt ? (Math.random() - 0.5) * 0.7 : 0,
         color: info && info.colored ? state.candy : null,
+        size: sizeValue(state.toppingSize),
+        ch: state.topping === 'letter' ? state.letter : undefined,
         seed: (Math.random() * 1e9) | 0,
         born: clock,
       });
-    });
+    }, true);
+    Sound.pop(state.topping);
   }
 
   let drag = null;
@@ -277,17 +355,17 @@
     c.restore();
   }
 
-  function drawMiniTopping(cv, type, color) {
+  function drawMiniTopping(cv, look, fit) {
     const { w, h } = sizeMini(cv);
     const c = cv.getContext('2d');
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
     c.clearRect(0, 0, w, h);
-    const info = K.TOPPING_BY_ID[type];
-    const s = (Math.min(w, h) * 0.42) / (info.r + 0.02);
+    const info = K.TOPPING_BY_ID[look.type];
+    const s = ((Math.min(w, h) * 0.42) / (info.r + 0.02)) * (fit || 1);
     c.save();
     c.translate(w / 2, h / 2 - info.cy * s);
     c.scale(s, s);
-    K.drawTopping(c, { type, x: 0, y: 0, rot: 0, color, seed: 7 }, 0, 1);
+    K.drawTopping(c, Object.assign({ x: 0, y: 0, rot: 0, seed: 7 }, look), 0, 1);
     c.restore();
   }
 
@@ -355,16 +433,26 @@
     lookButtons($('frostingStyles'), K.FROSTING_STYLES, (v) => {
       if (state.cup.frosting.style !== v) change(() => (state.cup.frosting.style = v));
     });
-    lookButtons($('toppings'), K.TOPPINGS, (v) => {
-      state.topping = v;
+    const pick = (fn) => {
+      fn();
+      Sound.tick();
       refreshControls();
       save();
-    });
-    swatches($('candyColors'), CANDY_COLORS, () => state.candy, (v) => {
-      state.candy = v;
-      refreshControls();
-      save();
-    });
+    };
+    lookButtons($('toppings'), K.TOPPINGS, (v) => pick(() => (state.topping = v)));
+    swatches($('candyColors'), CANDY_COLORS, () => state.candy, (v) => pick(() => (state.candy = v)));
+    lookButtons($('toppingSizes'), TOPPING_SIZES, (v) => pick(() => (state.toppingSize = v)));
+    const keys = $('letters');
+    keys.innerHTML = '';
+    for (const ch of LETTERS) {
+      const b = document.createElement('button');
+      b.className = 'key';
+      b.dataset.value = ch;
+      b.textContent = ch;
+      b.setAttribute('aria-label', 'Letter ' + ch);
+      b.addEventListener('click', () => pick(() => (state.letter = ch)));
+      keys.appendChild(b);
+    }
   }
 
   function refreshControls() {
@@ -383,6 +471,12 @@
     mark($('frostingStyles'), cup.frosting.style);
     mark($('toppings'), state.topping);
     mark($('candyColors'), state.candy);
+    mark($('toppingSizes'), state.toppingSize);
+    mark($('letters'), state.letter);
+    $('letterGroup').hidden = state.topping !== 'letter';
+    const soundBtn = $('sound');
+    soundBtn.textContent = state.sound ? '🔈 Sound on' : '🔇 Sound off';
+    soundBtn.setAttribute('aria-pressed', state.sound ? 'true' : 'false');
 
     const plain = Object.assign({}, cup, { toppings: [] });
     for (const b of $('linerPatterns').children) {
@@ -392,7 +486,11 @@
       drawMiniCupcake(b.querySelector('canvas'), Object.assign({}, plain, { frosting: Object.assign({}, cup.frosting, { style: b.dataset.value }) }));
     }
     for (const b of $('toppings').children) {
-      drawMiniTopping(b.querySelector('canvas'), b.dataset.value, state.candy);
+      drawMiniTopping(b.querySelector('canvas'), { type: b.dataset.value, color: state.candy, ch: state.letter });
+    }
+    const current = { type: state.topping, color: state.candy, ch: state.letter };
+    for (const b of $('toppingSizes').children) {
+      drawMiniTopping(b.querySelector('canvas'), current, sizeValue(b.dataset.value) / 1.45);
     }
     const info = K.TOPPING_BY_ID[state.topping];
     $('candyGroup').classList.toggle('dim', !(info && info.colored));
@@ -476,6 +574,7 @@
     refreshControls();
     if (state.tab === 'shelf') renderShelf();
     toast('Saved to your shelf!');
+    Sound.chime();
   }
 
   // ---------- start ----------
@@ -493,6 +592,13 @@
       hopStart = clock;
     });
     $('save').addEventListener('click', saveToShelf);
+    $('sound').addEventListener('click', (ev) => {
+      bump(ev.currentTarget);
+      state.sound = !state.sound;
+      if (state.sound) Sound.chime();
+      refreshControls();
+      save();
+    });
     $('clearToppings').addEventListener('click', () => {
       if (state.cup.toppings.length) change(() => (state.cup.toppings = []));
     });

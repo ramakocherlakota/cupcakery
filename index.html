@@ -22,6 +22,7 @@
       <button id="undo" class="float tl" aria-label="Undo">↶ Undo</button>
       <button id="newCup" class="float tr" aria-label="Start a new cupcake">✨ New</button>
       <button id="save" class="float br" aria-label="Save to shelf">⭐ Save</button>
+      <button id="sound" class="float bl" aria-pressed="false">🔇 Sound off</button>
       <div id="toast" role="status" aria-live="polite"></div>
     </div>
 
@@ -64,9 +65,17 @@
         <div class="group">
           <div class="choices" id="toppings"></div>
         </div>
+        <div class="group" id="letterGroup" hidden>
+          <h2>Letter</h2>
+          <div class="keys" id="letters"></div>
+        </div>
         <div class="group" id="candyGroup">
           <h2>Candy color</h2>
           <div class="swatches" id="candyColors"></div>
+        </div>
+        <div class="group">
+          <h2>Size</h2>
+          <div class="choices" id="toppingSizes"></div>
         </div>
         <div class="group">
           <button id="clearToppings" class="plain">Take off all toppings</button>
